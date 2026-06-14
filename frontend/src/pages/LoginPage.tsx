@@ -15,8 +15,8 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, setValue, formState: { isSubmitting } } = useForm<LoginForm>({
     defaultValues: {
-      email: 'admin@aln.local',
-      password: 'Admin@12345',
+      email: 'admin@test.com',
+      password: 'Admin@123456',
     },
   });
 
@@ -67,13 +67,13 @@ export function LoginPage() {
               </Button>
             </Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('admin@aln.local', 'Admin@12345')}>
+              <Button variant="outlined" onClick={() => fillDemoCredentials('admin@test.com', 'Admin@123456')}>
                 Use Admin Demo
               </Button>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('mentor@aln.local', 'Mentor@12345')}>
+              <Button variant="outlined" onClick={() => fillDemoCredentials('mentor@test.com', 'Mentor@123456')}>
                 Use Mentor Demo
               </Button>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('participant@aln.local', 'Participant@12345')}>
+              <Button variant="outlined" onClick={() => fillDemoCredentials('participant@test.com', 'Participant@123456')}>
                 Use Participant Demo
               </Button>
             </Stack>
@@ -83,13 +83,13 @@ export function LoginPage() {
             </Typography>
             <Stack spacing={1.25} sx={{ bgcolor: 'rgba(0,87,163,0.04)', borderRadius: 2, p: 2 }}>
               <Typography variant="body2">
-                Admin: admin@aln.local / Admin@12345
+                Admin: admin@test.com / Admin@123456
               </Typography>
               <Typography variant="body2">
-                Mentor: mentor@aln.local / Mentor@12345
+                Mentor: mentor@test.com / Mentor@123456
               </Typography>
               <Typography variant="body2">
-                Participant: participant@aln.local / Participant@12345
+                Participant: participant@test.com / Participant@123456
               </Typography>
             </Stack>
           </CardContent>

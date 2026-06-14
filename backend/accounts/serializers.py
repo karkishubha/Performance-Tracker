@@ -8,6 +8,7 @@ from .models import User
 
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
+    password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -24,8 +25,25 @@ class UserSerializer(serializers.ModelSerializer):
             "is_staff",
             "created_at",
             "updated_at",
+            "password",
         ]
         read_only_fields = ("id", "created_at", "updated_at")
+
+    def get_password(self, obj):
+        """Password hash only visible to admin users."""
+        request = self.context.get("request")
+        if request and hasattr(request, "user"):
+            user = request.user
+            if user.is_superuser or getattr(user, "role", None) == "admin":
+                return "********"  # masked — never expose the real hash
+        return None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Strip password field entirely for non-admin
+        if data.get("password") is None:
+            data.pop("password", None)
+        return data
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -50,6 +68,14 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 
 class LoginSerializer(TokenObtainPairSerializer):
+    email = serializers.EmailField(required=True)
+    username = None  # Override to use email instead
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Remove the username field from the serializer
+        self.fields.pop('username', None)
+    
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
@@ -59,6 +85,19 @@ class LoginSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
+        # Map email to username for the parent class validation
+        email = attrs.get('email')
+        password = attrs.get('password')
+        
+        if email and password:
+            # Authenticate using email as username
+            from django.contrib.auth import authenticate
+            user = authenticate(username=email, password=password)
+            if user is None:
+                raise serializers.ValidationError({'detail': 'Invalid credentials.'})
+            self.user = user
+            attrs['username'] = email  # Set username for parent validation
+        
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
         return data

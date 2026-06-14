@@ -101,7 +101,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {
-        "BACKEND": "storage.backends.DynamicObjectStorage",
+        "BACKEND": "django.core.files.storage.FileSystemStorage" if DEBUG else "storage.backends.DynamicObjectStorage",
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",

@@ -48,5 +48,13 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserCreateSerializer
         return UserSerializer
 
+    def get_queryset(self):
+        user = self.request.user
+        queryset = super().get_queryset()
+        if user.is_superuser or getattr(user, "role", None) == "admin":
+            return queryset
+        # Non-admin users can only see their own record
+        return queryset.filter(pk=user.pk)
+
     def perform_create(self, serializer):
         serializer.save()

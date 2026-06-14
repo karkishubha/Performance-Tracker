@@ -1,56 +1,136 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
-import { Box, Card, CardContent, Chip, LinearProgress, List, ListItem, ListItemText, Stack, Typography } from '@mui/material';
+import {
+  Box, Card, CardContent, Chip, Stack, Typography, Avatar, Button,
+  Table, TableBody, TableCell, TableHead, TableRow, Divider, CircularProgress,
+} from '@mui/material';
+import { Edit as EditIcon } from '@mui/icons-material';
 import { api } from '../api/client';
 import { SectionHeader } from '../components/SectionHeader';
+import { EditParticipantDialog } from '../components/EditParticipantDialog';
+import { useAuth } from '../hooks/useAuth';
 
-type Participant = {
-  id: string;
-  project_title: string;
-  project_description: string;
-  overall_goal: string;
-  current_status: string;
-  linked_user: { first_name: string; last_name: string; email: string };
-};
+const INDICATORS = [
+  { key: 'idea_development', label: 'Idea Development' },
+  { key: 'networking', label: 'Networking' },
+  { key: 'program_development', label: 'Program Development' },
+  { key: 'funding', label: 'Funding' },
+] as const;
+
+const RESOURCE_AREAS = [
+  { key: 'knowledge', label: 'Knowledge' },
+  { key: 'resource', label: 'Resource' },
+  { key: 'operations', label: 'Operations' },
+  { key: 'people_network', label: 'People/Network' },
+  { key: 'skills', label: 'Skills' },
+  { key: 'commitments', label: 'Commitments' },
+] as const;
+
+const MILESTONE_KEYS = ['milestone_1', 'milestone_2', 'milestone_3', 'milestone_4'] as const;
+
+function formatDateText(date: string | null | undefined, text: string | null | undefined) {
+  const parts: string[] = [];
+  if (date) parts.push(date);
+  if (text) parts.push(text);
+  return parts.join(' — ') || '—';
+}
 
 export function ParticipantProfilePage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const [editOpen, setEditOpen] = useState(false);
+  const canEdit = user?.role === 'admin' || user?.role === 'mentor';
 
   const participantQuery = useQuery({
     queryKey: ['participant', id],
     queryFn: async () => {
-      const response = await api.get<Participant>(`/participants/${id}/`);
+      const response = await api.get<any>(`/participants/${id}/`);
       return response.data;
     },
     enabled: Boolean(id),
   });
 
-  const participant = participantQuery.data;
+  const p = participantQuery.data;
+
+  if (participantQuery.isLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (!p) {
+    return (
+      <Box sx={{ textAlign: 'center', py: 8 }}>
+        <Typography variant="h6" color="text.secondary">Participant not found.</Typography>
+      </Box>
+    );
+  }
+
+  const fullName = p.linked_user?.full_name ?? `${p.linked_user?.first_name ?? ''} ${p.linked_user?.last_name ?? ''}`.trim();
+  const initials = (p.linked_user?.first_name?.[0] ?? '') + (p.linked_user?.last_name?.[0] ?? '');
 
   return (
     <Stack spacing={3}>
-      <SectionHeader title="Participant Profile" subtitle="Detailed view of progress, mentoring support, and program outputs." />
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+        <SectionHeader title="Participant Profile" subtitle="Detailed view of progress, goal setting, and resource mapping." />
+        {canEdit && (
+          <Button variant="outlined" startIcon={<EditIcon />} onClick={() => setEditOpen(true)}>
+            Edit
+          </Button>
+        )}
+      </Stack>
+
+      {/* ── Header Card ── */}
       <Card>
         <CardContent>
-          <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 8fr) minmax(0, 4fr)' } }}>
-            <Box>
-              <Typography variant="h5">{participant?.project_title ?? 'Participant project'}</Typography>
-              <Typography color="text.secondary" sx={{ mt: 1 }}>
-                {participant?.project_description ?? 'Project description will load from the API.'}
-              </Typography>
-              <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                <Chip label={participant?.current_status ?? 'status'} color="primary" />
-                <Chip label={participant?.linked_user?.email ?? 'email'} variant="outlined" />
+          <Box sx={{ display: 'flex', gap: 3, flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'flex-start' } }}>
+            <Avatar
+              src={p.profile_photo || ''}
+              sx={{ width: 120, height: 120, fontSize: '2.5rem', backgroundColor: '#0057A3', flexShrink: 0 }}
+            >
+              {p.profile_photo ? '' : initials}
+            </Avatar>
+
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="h5" fontWeight={700}>{fullName}</Typography>
+              {p.project_title_label && (
+                <Typography variant="body2" color="secondary" fontWeight={600} sx={{ mt: 0.5 }}>
+                  {p.project_title_label}
+                </Typography>
+              )}
+              <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 1 }}>
+                <Chip label={p.current_status} color={p.current_status === 'active' ? 'success' : 'default'} size="small" />
+                <Chip label={p.linked_user?.email} variant="outlined" size="small" />
+                {p.phone && <Chip label={`📞 ${p.phone}`} variant="outlined" size="small" />}
+                {p.age && <Chip label={`Age: ${p.age}`} variant="outlined" size="small" />}
               </Stack>
+
+              {p.address && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                  📍 {p.address}
+                </Typography>
+              )}
+              {p.short_intro && (
+                <Typography variant="body2" sx={{ mt: 1, fontStyle: 'italic', color: 'text.secondary' }}>
+                  {p.short_intro}
+                </Typography>
+              )}
             </Box>
-            <Box>
+
+            <Box sx={{ minWidth: 200, flexShrink: 0 }}>
               <Card variant="outlined" sx={{ bgcolor: 'rgba(0,87,163,0.04)' }}>
-                <CardContent>
-                  <Typography variant="overline" color="text.secondary">
-                    Overall Progress
-                  </Typography>
-                  <Typography variant="h4">68%</Typography>
-                  <LinearProgress value={68} variant="determinate" sx={{ mt: 1.5, height: 10, borderRadius: 99 }} />
+                <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
+                  <Typography variant="overline" color="text.secondary">Project</Typography>
+                  <Typography fontWeight={700}>{p.project_title}</Typography>
+                  {p.organization_name && (
+                    <Typography variant="body2" color="text.secondary">{p.organization_name}</Typography>
+                  )}
+                  {p.thematic_area && (
+                    <Chip label={p.thematic_area} size="small" sx={{ mt: 1 }} />
+                  )}
                 </CardContent>
               </Card>
             </Box>
@@ -58,40 +138,93 @@ export function ParticipantProfilePage() {
         </CardContent>
       </Card>
 
-      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
-        <Box>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" sx={{ mb: 2 }}>
-                Goals
-              </Typography>
-              <List dense>
-                {['Validate business model', 'Improve product prototype', 'Secure partner support'].map((goal) => (
-                  <ListItem key={goal} disableGutters divider>
-                    <ListItemText primary={goal} secondary="Progress and due date sourced from goals API" />
-                  </ListItem>
+      {/* ── Goal Setting Table ── */}
+      <Card>
+        <CardContent>
+          <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
+            Goal Setting
+          </Typography>
+          <Box sx={{ overflowX: 'auto' }}>
+            <Table size="small" sx={{ minWidth: 900 }}>
+              <TableHead>
+                <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                  <TableCell sx={{ fontWeight: 700, minWidth: 160 }}>Indicator</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Current Status</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Milestone 1</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Milestone 2</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Milestone 3</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Milestone 4</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Goal</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {INDICATORS.map((ind) => (
+                  <TableRow key={ind.key}>
+                    <TableCell sx={{ fontWeight: 600 }}>{ind.label}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2">
+                        {formatDateText(p[`${ind.key}_current_date`], p[`${ind.key}_current_status`])}
+                      </Typography>
+                    </TableCell>
+                    {MILESTONE_KEYS.map((mk) => (
+                      <TableCell key={mk}>
+                        <Typography variant="body2">
+                          {formatDateText(p[`${ind.key}_${mk}_date`], p[`${ind.key}_${mk}`])}
+                        </Typography>
+                      </TableCell>
+                    ))}
+                    <TableCell>
+                      <Typography variant="body2">{p[`${ind.key}_goal`] || '—'}</Typography>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </List>
-            </CardContent>
-          </Card>
-        </Box>
-        <Box>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" sx={{ mb: 2 }}>
-                Mentor Notes Timeline
-              </Typography>
-              <Stack spacing={1.5}>
-                {['Great traction on community engagement.', 'Need follow-up on partnership evidence.', 'Prepare final quarter pitch deck.'].map((note) => (
-                  <Box key={note} sx={{ p: 1.5, borderLeft: '4px solid', borderColor: 'secondary.main', bgcolor: 'rgba(0,163,163,0.05)', borderRadius: 1 }}>
-                    <Typography>{note}</Typography>
-                  </Box>
+              </TableBody>
+            </Table>
+          </Box>
+        </CardContent>
+      </Card>
+
+      {/* ── Resource Mapping Table ── */}
+      <Card>
+        <CardContent>
+          <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
+            Resource Mapping
+          </Typography>
+          <Box sx={{ overflowX: 'auto' }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                  <TableCell sx={{ fontWeight: 700, width: 60 }}>S.N.</TableCell>
+                  <TableCell sx={{ fontWeight: 700, width: 160 }}>Areas</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Strengths</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Areas of Improvement</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {RESOURCE_AREAS.map((area, idx) => (
+                  <TableRow key={area.key}>
+                    <TableCell>{idx + 1}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{area.label}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{p[`${area.key}_strength`] || '—'}</Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{p[`${area.key}_improvement`] || '—'}</Typography>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Box>
-      </Box>
+              </TableBody>
+            </Table>
+          </Box>
+        </CardContent>
+      </Card>
+
+      {/* Edit Dialog */}
+      <EditParticipantDialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        participant={p}
+      />
     </Stack>
   );
 }

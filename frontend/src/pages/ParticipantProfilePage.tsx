@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
-  Box, Card, CardContent, Chip, Stack, Typography, Avatar, Button,
-  Table, TableBody, TableCell, TableHead, TableRow, Divider, CircularProgress,
+  Box, Card, CardContent, Chip, Stack, Typography, Avatar, Button, Tab, Tabs,
+  Table, TableBody, TableCell, TableHead, TableRow, CircularProgress, MenuItem, TextField, IconButton,
 } from '@mui/material';
-import { Edit as EditIcon } from '@mui/icons-material';
+import { Edit as EditIcon, ContentCopy as ContentCopyIcon, CheckCircle as CheckCircleIcon, VpnKey as VpnKeyIcon } from '@mui/icons-material';
 import { api } from '../api/client';
 import { SectionHeader } from '../components/SectionHeader';
 import { EditParticipantDialog } from '../components/EditParticipantDialog';
+import { GoalsSection } from '../components/GoalsSection';
+import { AchievementsSection } from '../components/AchievementsSection';
+import { MentorDocsSection } from '../components/MentorDocsSection';
+import { MilestonesSection } from '../components/MilestonesSection';
 import { useAuth } from '../hooks/useAuth';
 
 const INDICATORS = [
@@ -29,6 +33,20 @@ const RESOURCE_AREAS = [
 
 const MILESTONE_KEYS = ['milestone_1', 'milestone_2', 'milestone_3', 'milestone_4'] as const;
 
+const STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'paused', label: 'Paused' },
+  { value: 'withdrawn', label: 'Withdrawn' },
+] as const;
+
+const STATUS_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'default'> = {
+  active: 'success',
+  completed: 'info',
+  paused: 'warning',
+  withdrawn: 'error',
+};
+
 function formatDateText(date: string | null | undefined, text: string | null | undefined) {
   const parts: string[] = [];
   if (date) parts.push(date);
@@ -39,7 +57,9 @@ function formatDateText(date: string | null | undefined, text: string | null | u
 export function ParticipantProfilePage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
+  const [tab, setTab] = useState(0);
   const canEdit = user?.role === 'admin' || user?.role === 'mentor';
 
   const participantQuery = useQuery({
@@ -49,6 +69,15 @@ export function ParticipantProfilePage() {
       return response.data;
     },
     enabled: Boolean(id),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (current_status: string) => api.patch(`/participants/${id}/`, { current_status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['participant', id] });
+      queryClient.invalidateQueries({ queryKey: ['participants'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const p = participantQuery.data;
@@ -75,7 +104,7 @@ export function ParticipantProfilePage() {
   return (
     <Stack spacing={3}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-        <SectionHeader title="Participant Profile" subtitle="Detailed view of progress, goal setting, and resource mapping." />
+        <SectionHeader title="Participant Profile" subtitle="Detailed view of progress, goals, mentoring, and achievements." />
         {canEdit && (
           <Button variant="outlined" startIcon={<EditIcon />} onClick={() => setEditOpen(true)}>
             Edit
@@ -101,8 +130,19 @@ export function ParticipantProfilePage() {
                   {p.project_title_label}
                 </Typography>
               )}
-              <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 1 }}>
-                <Chip label={p.current_status} color={p.current_status === 'active' ? 'success' : 'default'} size="small" />
+              <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+                {canEdit ? (
+                  <TextField
+                    select size="small" label="Status" value={p.current_status}
+                    onChange={(e) => statusMutation.mutate(e.target.value)}
+                    disabled={statusMutation.isPending}
+                    sx={{ minWidth: 140 }}
+                  >
+                    {STATUS_OPTIONS.map((s) => <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>)}
+                  </TextField>
+                ) : (
+                  <Chip label={p.current_status} color={STATUS_COLOR[p.current_status] ?? 'default'} size="small" />
+                )}
                 <Chip label={p.linked_user?.email} variant="outlined" size="small" />
                 {p.phone && <Chip label={`📞 ${p.phone}`} variant="outlined" size="small" />}
                 {p.age && <Chip label={`Age: ${p.age}`} variant="outlined" size="small" />}
@@ -117,6 +157,12 @@ export function ParticipantProfilePage() {
                 <Typography variant="body2" sx={{ mt: 1, fontStyle: 'italic', color: 'text.secondary' }}>
                   {p.short_intro}
                 </Typography>
+              )}
+              {p.overall_goal && (
+                <Box sx={{ mt: 1.5 }}>
+                  <Typography variant="overline" color="text.secondary">Overall Goal</Typography>
+                  <Typography variant="body2">{p.overall_goal}</Typography>
+                </Box>
               )}
             </Box>
 
@@ -138,6 +184,77 @@ export function ParticipantProfilePage() {
         </CardContent>
       </Card>
 
+      {/* ── Login Credentials (admin/mentor only) ── */}
+      {canEdit && (
+        <Card>
+          <CardContent>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+              <VpnKeyIcon color="action" />
+              <Typography variant="h6" fontWeight={700}>Participant Login</Typography>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Credentials this participant uses to sign in. Share them with the participant.
+            </Typography>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, maxWidth: 640 }}>
+              <CredentialRow label="Email" value={p.linked_user?.email ?? ''} />
+              <CredentialRow label="Password" value={p.login_password ?? ''} />
+            </Box>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Tabs ── */}
+      <Card>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto"
+          sx={{ borderBottom: 1, borderColor: 'divider', px: 1 }}>
+          <Tab label="Overview" />
+          <Tab label="Goals & Activities" />
+          <Tab label="Achievements" />
+          <Tab label="Mentor Documentation" />
+          <Tab label="Milestones" />
+        </Tabs>
+      </Card>
+
+      {tab === 0 && <OverviewTab p={p} />}
+      {tab === 1 && id && <GoalsSection participantId={id} canEdit={canEdit} />}
+      {tab === 2 && id && <AchievementsSection participantId={id} canEdit={canEdit} />}
+      {tab === 3 && id && <MentorDocsSection participantId={id} canEdit={canEdit} />}
+      {tab === 4 && id && <MilestonesSection participantId={id} canEdit={canEdit} />}
+
+      {/* Edit Dialog */}
+      <EditParticipantDialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        participant={p}
+      />
+    </Stack>
+  );
+}
+
+function CredentialRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <TextField label={label} value={value || '—'} size="small" fullWidth slotProps={{ input: { readOnly: true } }} />
+      <IconButton onClick={copy} color={copied ? 'success' : 'default'} title="Copy" disabled={!value}>
+        {copied ? <CheckCircleIcon /> : <ContentCopyIcon />}
+      </IconButton>
+    </Box>
+  );
+}
+
+function OverviewTab({ p }: { p: any }) {
+  return (
+    <Stack spacing={3}>
       {/* ── Goal Setting Table ── */}
       <Card>
         <CardContent>
@@ -218,13 +335,6 @@ export function ParticipantProfilePage() {
           </Box>
         </CardContent>
       </Card>
-
-      {/* Edit Dialog */}
-      <EditParticipantDialog
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        participant={p}
-      />
     </Stack>
   );
 }

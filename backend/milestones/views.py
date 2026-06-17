@@ -20,3 +20,12 @@ class MilestoneViewSet(AuditedModelViewSet):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             return [IsAdminOrMentor()]
         return [permissions.IsAuthenticated()]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = super().get_queryset()
+        if user.is_superuser or getattr(user, "role", None) in ("admin", "mentor"):
+            return queryset
+        if getattr(user, "role", None) == "participant":
+            return queryset.filter(participant__linked_user=user)
+        return queryset.none()

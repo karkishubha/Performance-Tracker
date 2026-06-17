@@ -32,3 +32,7 @@ class GoalViewSet(AuditedModelViewSet):
         if getattr(user, "role", None) == "participant":
             return queryset.filter(participant__linked_user=user)
         return queryset.none()
+
+    def perform_create(self, serializer):
+        instance = serializer.save(created_by=self.request.user)
+        self._log_action("create", instance)

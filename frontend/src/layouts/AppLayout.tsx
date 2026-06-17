@@ -1,25 +1,47 @@
 import { AppBar, Box, Button, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Toolbar, Typography } from '@mui/material';
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
 import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded';
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import AssessmentRoundedIcon from '@mui/icons-material/AssessmentRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 
 const drawerWidth = 280;
-
-const navItems = [
-  { label: 'Dashboard', path: '/', icon: <DashboardRoundedIcon fontSize="small" /> },
-  { label: 'Participants', path: '/participants', icon: <GroupsRoundedIcon fontSize="small" /> },
-  { label: 'Reports', path: '/reports', icon: <AssessmentRoundedIcon fontSize="small" /> },
-  { label: 'Notifications', path: '/notifications', icon: <NotificationsRoundedIcon fontSize="small" /> },
-];
 
 export function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isParticipant = user?.role === 'participant';
+
+  // Participants get a direct link to their own profile (no participant list).
+  const { data: ownProfileId } = useQuery({
+    queryKey: ['my-profile-id'],
+    enabled: isParticipant,
+    queryFn: async () => {
+      const res = await api.get<{ results?: { id: string }[] } | { id: string }[]>('/participants/');
+      const list = Array.isArray(res.data) ? res.data : res.data.results ?? [];
+      return list[0]?.id ?? null;
+    },
+  });
+
+  const navItems = isParticipant
+    ? [
+        { label: 'My Dashboard', path: '/', icon: <DashboardRoundedIcon fontSize="small" /> },
+        { label: 'My Profile', path: ownProfileId ? `/participants/${ownProfileId}` : '/', icon: <PersonRoundedIcon fontSize="small" /> },
+        { label: 'My Report', path: '/reports', icon: <AssessmentRoundedIcon fontSize="small" /> },
+        { label: 'Notifications', path: '/notifications', icon: <NotificationsRoundedIcon fontSize="small" /> },
+      ]
+    : [
+        { label: 'Dashboard', path: '/', icon: <DashboardRoundedIcon fontSize="small" /> },
+        { label: 'Participants', path: '/participants', icon: <GroupsRoundedIcon fontSize="small" /> },
+        { label: 'Reports', path: '/reports', icon: <AssessmentRoundedIcon fontSize="small" /> },
+        { label: 'Notifications', path: '/notifications', icon: <NotificationsRoundedIcon fontSize="small" /> },
+      ];
 
   const handleLogout = async () => {
     await logout();

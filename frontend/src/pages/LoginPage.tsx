@@ -15,8 +15,8 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, setValue, formState: { isSubmitting } } = useForm<LoginForm>({
     defaultValues: {
-      email: 'admin@test.com',
-      password: 'Admin@123456',
+      email: 'accountabliltylabnepal@org',
+      password: 'Aln@2026',
     },
   });
 
@@ -67,31 +67,15 @@ export function LoginPage() {
               </Button>
             </Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('admin@test.com', 'Admin@123456')}>
-                Use Admin Demo
-              </Button>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('mentor@test.com', 'Mentor@123456')}>
-                Use Mentor Demo
-              </Button>
-              <Button variant="outlined" onClick={() => fillDemoCredentials('participant@test.com', 'Participant@123456')}>
-                Use Participant Demo
+              <Button variant="outlined" onClick={() => fillDemoCredentials('accountabliltylabnepal@org', 'Aln@2026')}>
+                Use Admin Login
               </Button>
             </Stack>
             <Divider sx={{ my: 3 }} />
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              Demo credentials for local testing
+            <Typography variant="body2" color="text.secondary">
+              Participants sign in with the personal email and password generated for them by the admin when their
+              profile was created.
             </Typography>
-            <Stack spacing={1.25} sx={{ bgcolor: 'rgba(0,87,163,0.04)', borderRadius: 2, p: 2 }}>
-              <Typography variant="body2">
-                Admin: admin@test.com / Admin@123456
-              </Typography>
-              <Typography variant="body2">
-                Mentor: mentor@test.com / Mentor@123456
-              </Typography>
-              <Typography variant="body2">
-                Participant: participant@test.com / Participant@123456
-              </Typography>
-            </Stack>
           </CardContent>
         </Card>
       </Container>

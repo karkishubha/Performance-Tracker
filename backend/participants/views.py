@@ -15,9 +15,9 @@ class ParticipantProfileViewSet(AuditedModelViewSet):
     queryset = ParticipantProfile.objects.select_related("linked_user").all()
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     audit_entity_type = "participant"
-    filterset_fields = ("current_status", "thematic_area", "district")
+    filterset_fields = ("current_status", "thematic_area", "district", "program_year")
     search_fields = ("project_title", "organization_name", "linked_user__first_name", "linked_user__last_name")
-    ordering_fields = ("created_at", "start_date", "end_date")
+    ordering_fields = ("created_at", "start_date", "end_date", "program_year")
 
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:
@@ -34,6 +34,15 @@ class ParticipantProfileViewSet(AuditedModelViewSet):
         if getattr(user, "role", None) == "participant":
             return queryset.filter(linked_user=user)
         return queryset.none()
+
+    def perform_destroy(self, instance):
+        # Deleting a participant removes their linked user account too (which
+        # cascades the profile and all related goals, activities, etc.).
+        self._log_action("delete", instance)
+        user = instance.linked_user
+        instance.delete()
+        if user is not None:
+            user.delete()
 
 
 class ProgressTrackingFormViewSet(viewsets.ModelViewSet):

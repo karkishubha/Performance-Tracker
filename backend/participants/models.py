@@ -17,6 +17,9 @@ class ParticipantProfile(TimeStampedUUIDModel):
 
     participant_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     linked_user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="participant_profile")
+    # Plaintext login password retained so the admin can view/share a participant's
+    # credentials from their profile. Visible to admin/mentor only (gated in the serializer).
+    login_password = models.CharField(max_length=128, blank=True, default="")
     
     # Personal Information
     age = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -34,6 +37,8 @@ class ParticipantProfile(TimeStampedUUIDModel):
     municipality = models.CharField(max_length=120)
     project_description = models.TextField(blank=True)
     overall_goal = models.TextField(blank=True)
+    # Program cohort year (e.g. 2026). Used to categorise participants year-wise.
+    program_year = models.PositiveIntegerField(default=2026, db_index=True)
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
     current_status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)

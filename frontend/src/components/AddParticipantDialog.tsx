@@ -41,10 +41,11 @@ type ParticipantFormData = Record<string, string>;
 
 function buildDefaults(): ParticipantFormData {
   const defaults: ParticipantFormData = {
-    first_name: '', last_name: '', email: '', password: '', phone: '',
+    first_name: '', last_name: '', phone: '',
     age: '', address: '', short_intro: '', project_title: '',
     project_title_label: '', thematic_area: '', organization_name: '',
     district: '', municipality: '', start_date: new Date().toISOString().split('T')[0],
+    program_year: String(new Date().getFullYear()),
   };
   for (const ind of INDICATORS) {
     defaults[`${ind.key}_current_status`] = '';
@@ -122,6 +123,7 @@ export function AddParticipantDialog({ open, onClose }: AddParticipantDialogProp
       await api.post('/participants/', formData);
 
       queryClient.invalidateQueries({ queryKey: ['participants'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       handleClose();
     } catch (err: any) {
       const errData = err.response?.data;
@@ -213,16 +215,11 @@ export function AddParticipantDialog({ open, onClose }: AddParticipantDialogProp
               <TextField label="Phone" size="small" fullWidth
                 {...register('phone', { pattern: { value: /^\d{10}$/, message: 'Must be exactly 10 digits' } })}
                 error={!!errors.phone} helperText={errors.phone?.message} />
-              <TextField label="Email" type="email" size="small" fullWidth
-                {...register('email', { required: 'Required', pattern: { value: /@/, message: 'Must contain @' } })}
-                error={!!errors.email} helperText={errors.email?.message} />
-            </Box>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 2 }}>
-              <TextField label="Password" type="password" size="small" fullWidth
-                {...register('password', { required: 'Required', minLength: { value: 8, message: 'Min 8 characters' } })}
-                error={!!errors.password} helperText={errors.password?.message} />
               <TextField label="Age" type="number" size="small" fullWidth {...register('age')} />
             </Box>
+            <Alert severity="info" sx={{ mb: 2 }}>
+              A login email and password will be generated automatically from the participant's name. You can view them anytime on the participant's profile page.
+            </Alert>
             <TextField label="Address" size="small" fullWidth multiline rows={2} sx={{ mb: 2 }}
               {...register('address')} />
             <TextField label="Short Intro" size="small" fullWidth multiline rows={3} sx={{ mb: 3 }}
@@ -248,11 +245,17 @@ export function AddParticipantDialog({ open, onClose }: AddParticipantDialogProp
                 placeholder="E.g., Technology, Health, Agriculture"
                 {...register('thematic_area')} />
             </Box>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr' }, mb: 3 }}>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 2 }}>
               <TextField label="District" size="small" fullWidth {...register('district')} />
               <TextField label="Municipality" size="small" fullWidth {...register('municipality')} />
+            </Box>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 3 }}>
               <TextField label="Start Date" type="date" size="small" fullWidth
                 slotProps={{ inputLabel: { shrink: true } }} {...register('start_date')} />
+              <TextField label="Program Year" type="number" size="small" fullWidth
+                slotProps={{ htmlInput: { min: 2020, max: 2100 } }}
+                {...register('program_year', { required: 'Required' })}
+                error={!!errors.program_year} helperText={errors.program_year?.message ?? 'Cohort year (e.g. 2026)'} />
             </Box>
 
             {/* Goal Setting */}

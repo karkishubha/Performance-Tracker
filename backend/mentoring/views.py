@@ -35,6 +35,19 @@ class ProgressUpdateViewSet(AuditedModelViewSet):
             return [IsAdminOrMentor()]
         return [permissions.IsAuthenticated()]
 
+    def get_queryset(self):
+        user = self.request.user
+        queryset = super().get_queryset()
+        if user.is_superuser or getattr(user, "role", None) in ("admin", "mentor"):
+            return queryset
+        if getattr(user, "role", None) == "participant":
+            return queryset.filter(participant__linked_user=user)
+        return queryset.none()
+
+    def perform_create(self, serializer):
+        instance = serializer.save(mentor=self.request.user)
+        self._log_action("create", instance)
+
 
 class MentorNoteViewSet(AuditedModelViewSet):
     serializer_class = MentorNoteSerializer
@@ -47,3 +60,16 @@ class MentorNoteViewSet(AuditedModelViewSet):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             return [IsAdminOrMentor()]
         return [permissions.IsAuthenticated()]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = super().get_queryset()
+        if user.is_superuser or getattr(user, "role", None) in ("admin", "mentor"):
+            return queryset
+        if getattr(user, "role", None) == "participant":
+            return queryset.filter(participant__linked_user=user)
+        return queryset.none()
+
+    def perform_create(self, serializer):
+        instance = serializer.save(mentor=self.request.user)
+        self._log_action("create", instance)

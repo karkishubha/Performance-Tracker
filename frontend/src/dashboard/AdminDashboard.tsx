@@ -1,78 +1,69 @@
-import { Box, Card, CardContent, Stack, Typography } from '@mui/material';
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useState } from 'react';
+import { Box, Card, CardContent, Chip, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useNavigate } from 'react-router-dom';
 import { SectionHeader } from '../components/SectionHeader';
 import { StatCard } from '../components/StatCard';
+import { useDashboard } from '../api/hooks';
+import type { AdminDashboardData } from '../api/types';
 
-const goalData = [
-  { name: 'Completed', value: 42 },
-  { name: 'In Progress', value: 28 },
-  { name: 'Delayed', value: 6 },
-];
-
-const progressData = [
-  { name: 'A1', progress: 92 },
-  { name: 'A2', progress: 78 },
-  { name: 'A3', progress: 61 },
-  { name: 'A4', progress: 88 },
-  { name: 'A5', progress: 34 },
-];
-
-const achievementsData = [
-  { name: 'Award', value: 8 },
-  { name: 'Training', value: 14 },
-  { name: 'Media', value: 5 },
-  { name: 'Partnership', value: 11 },
-];
-
-const mentorLoadData = [
-  { name: 'Mina', participants: 6 },
-  { name: 'Raju', participants: 5 },
-  { name: 'Sangita', participants: 8 },
-  { name: 'Niraj', participants: 4 },
-];
-
-const trendData = [
-  { month: 'Jan', progress: 18 },
-  { month: 'Feb', progress: 25 },
-  { month: 'Mar', progress: 31 },
-  { month: 'Apr', progress: 39 },
-  { month: 'May', progress: 47 },
-  { month: 'Jun', progress: 56 },
-];
-
-const colors = ['#0057A3', '#00A3A3', '#F4A300', '#4A88C2'];
+const colors = ['#0057A3', '#00A3A3', '#F4A300', '#4A88C2', '#9C27B0', '#E57373'];
 
 export function AdminDashboard() {
+  const navigate = useNavigate();
+  const [year, setYear] = useState<string>('all');
+  const { data, isLoading } = useDashboard(year);
+
+  if (isLoading || !data) {
+    return (
+      <Stack spacing={3}>
+        <SectionHeader title="Admin Dashboard" subtitle="Program overview." />
+        <LinearProgress />
+      </Stack>
+    );
+  }
+
+  const d = data as AdminDashboardData;
+  const t = d.totals;
+  const completionRate = t.goals ? Math.round((t.goals_completed / t.goals) * 100) : 0;
+  const activeRate = t.participants ? Math.round((t.active / t.participants) * 100) : 0;
+
   return (
     <Stack spacing={3}>
-      <SectionHeader
-        title="Admin Dashboard"
-        subtitle="A program overview for participant progress, mentoring load, outcomes, and attention flags."
-      />
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" useFlexGap>
+        <SectionHeader
+          title="Admin Dashboard"
+          subtitle="Program overview of participant progress, outcomes, and attention flags."
+        />
+        <TextField
+          select size="small" label="Program Year" value={year}
+          onChange={(e) => setYear(e.target.value)} sx={{ minWidth: 160 }}
+        >
+          <MenuItem value="all">All years</MenuItem>
+          {(d.available_years ?? []).map((y) => <MenuItem key={y} value={String(y)}>{y}</MenuItem>)}
+        </TextField>
+      </Stack>
 
       <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' } }}>
-        {[
-          ['Total Participants', '64', '+5 this month'],
-          ['Active Participants', '58', '90.6% active'],
-          ['Participants Requiring Attention', '7', 'Below 40% completion'],
-          ['Total Goals', '126', '42 completed'],
-          ['Completed Goals', '42', '33.3% complete'],
-          ['Total Achievements', '38', 'Across 4 categories'],
-        ].map(([label, value, helper]) => (
-          <StatCard key={label} label={label} value={value} helper={helper} />
-        ))}
+        <StatCard label="Total Participants" value={t.participants} helper={`${t.active} active`} />
+        <StatCard label="Active Participants" value={t.active} helper={`${activeRate}% active`} />
+        <StatCard label="Needs Attention" value={t.attention} helper="Below 40% goal progress" />
+        <StatCard label="Total Goals" value={t.goals} helper={`${t.goals_completed} completed`} />
+        <StatCard label="Goal Completion" value={`${completionRate}%`} helper={`${t.goals_completed}/${t.goals} goals`} />
+        <StatCard label="Achievements" value={t.achievements} helper={`${t.progress_updates} progress updates`} />
       </Box>
 
       <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
-        <Box>
-          <Card>
-            <CardContent>
-              <SectionHeader title="Goal Completion" subtitle="Completed, in progress, and delayed goals." />
-              <Box sx={{ height: 320 }}>
+        <Card>
+          <CardContent>
+            <SectionHeader title="Goal Status" subtitle="Distribution of goals by status." />
+            {t.goals === 0 ? <Empty /> : (
+              <Box sx={{ height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={goalData} dataKey="value" nameKey="name" innerRadius={70} outerRadius={110} paddingAngle={4}>
-                      {goalData.map((entry, index) => (
+                    <Pie data={d.goal_status} dataKey="value" nameKey="name" innerRadius={60} outerRadius={100} paddingAngle={4}>
+                      {d.goal_status.map((entry, index) => (
                         <Cell key={entry.name} fill={colors[index % colors.length]} />
                       ))}
                     </Pie>
@@ -80,18 +71,18 @@ export function AdminDashboard() {
                   </PieChart>
                 </ResponsiveContainer>
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
-        <Box>
-          <Card>
-            <CardContent>
-              <SectionHeader title="Achievement Categories" subtitle="Distribution of recorded achievement types." />
-              <Box sx={{ height: 320 }}>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent>
+            <SectionHeader title="Achievement Categories" subtitle="Recorded achievement types." />
+            {d.achievement_categories.length === 0 ? <Empty /> : (
+              <Box sx={{ height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={achievementsData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={110} paddingAngle={3}>
-                      {achievementsData.map((entry, index) => (
+                    <Pie data={d.achievement_categories} dataKey="value" nameKey="name" innerRadius={55} outerRadius={100} paddingAngle={3}>
+                      {d.achievement_categories.map((entry, index) => (
                         <Cell key={entry.name} fill={colors[index % colors.length]} />
                       ))}
                     </Pie>
@@ -99,69 +90,63 @@ export function AdminDashboard() {
                   </PieChart>
                 </ResponsiveContainer>
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
+            )}
+          </CardContent>
+        </Card>
       </Box>
 
       <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 7fr) minmax(0, 5fr)' } }}>
-        <Box>
-          <Card>
-            <CardContent>
-              <SectionHeader title="Progress by Participant" subtitle="Current completion percentage across a sample cohort." />
-              <Box sx={{ height: 320 }}>
+        <Card>
+          <CardContent>
+            <SectionHeader title="Progress by Participant" subtitle="Average goal completion per participant." />
+            {d.participant_progress.length === 0 ? <Empty /> : (
+              <Box sx={{ height: Math.max(280, d.participant_progress.length * 38) }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={progressData}>
+                  <BarChart data={d.participant_progress} layout="vertical" margin={{ left: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(16,35,61,0.1)" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
+                    <XAxis type="number" domain={[0, 100]} />
+                    <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="progress" radius={[12, 12, 0, 0]} fill="#0057A3" />
+                    <Bar dataKey="progress" radius={[0, 8, 8, 0]} fill="#0057A3" />
                   </BarChart>
                 </ResponsiveContainer>
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
+            )}
+          </CardContent>
+        </Card>
 
-        <Box>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <SectionHeader title="Mentor Workload" subtitle="Participants per mentor in the incubator cohort." />
-              <Box sx={{ height: 320 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={mentorLoadData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(16,35,61,0.1)" />
-                    <XAxis type="number" />
-                    <YAxis type="category" dataKey="name" width={80} />
-                    <Tooltip />
-                    <Bar dataKey="participants" radius={[0, 12, 12, 0]} fill="#00A3A3" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </Box>
-            </CardContent>
-          </Card>
-        </Box>
-      </Box>
-
-      <Box>
-          <Card>
-            <CardContent>
-              <SectionHeader title="Monthly Progress Trend" subtitle="Aggregate program progress over time." />
-              <Box sx={{ height: 300 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trendData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(16,35,61,0.1)" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="progress" stroke="#F4A300" strokeWidth={4} dot={{ r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </Box>
-            </CardContent>
-          </Card>
+        <Card sx={{ height: '100%' }}>
+          <CardContent>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+              <WarningAmberRoundedIcon color="warning" />
+              <Typography variant="h6" fontWeight={700}>Needs Additional Support</Typography>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              Participants below 40% goal progress.
+            </Typography>
+            {d.attention_list.length === 0 ? (
+              <Typography variant="body2" color="success.main">All participants are on track. 🎉</Typography>
+            ) : (
+              <List dense>
+                {d.attention_list.map((row) => (
+                  <ListItemButton key={row.id} divider onClick={() => navigate(`/participants/${row.id}`)}>
+                    <ListItemText primary={row.name} secondary={`${row.progress}% progress`} />
+                    <Chip size="small" color="warning" label={`${row.progress}%`} />
+                  </ListItemButton>
+                ))}
+              </List>
+            )}
+          </CardContent>
+        </Card>
       </Box>
     </Stack>
+  );
+}
+
+function Empty() {
+  return (
+    <Box sx={{ height: 120, display: 'grid', placeItems: 'center' }}>
+      <Typography variant="body2" color="text.secondary">No data yet.</Typography>
+    </Box>
   );
 }

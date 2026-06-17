@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, Avatar,
   CircularProgress, Alert, Tabs, Tab, Accordion, AccordionSummary, AccordionDetails,
-  Typography, Card, CardContent, Stack, IconButton,
+  Typography, Card, CardContent, Stack, IconButton, MenuItem,
 } from '@mui/material';
 import { CloudUpload as CloudUploadIcon, ExpandMore as ExpandMoreIcon, Close as CloseIcon } from '@mui/icons-material';
 import { useForm } from 'react-hook-form';
@@ -56,6 +56,8 @@ function extractDefaults(p: any): ParticipantFormData {
     district: p?.district ?? '',
     municipality: p?.municipality ?? '',
     start_date: p?.start_date ?? '',
+    program_year: p?.program_year != null ? String(p.program_year) : String(new Date().getFullYear()),
+    current_status: p?.current_status ?? 'active',
   };
 
   for (const ind of INDICATORS) {
@@ -266,11 +268,26 @@ export function EditParticipantDialog({ open, onClose, participant }: EditPartic
                 placeholder="E.g., Technology, Health, Agriculture"
                 {...register('thematic_area')} />
             </Box>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr' }, mb: 3 }}>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 2 }}>
               <TextField label="District" size="small" fullWidth {...register('district')} />
               <TextField label="Municipality" size="small" fullWidth {...register('municipality')} />
+            </Box>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 2 }}>
               <TextField label="Start Date" type="date" size="small" fullWidth
                 slotProps={{ inputLabel: { shrink: true } }} {...register('start_date')} />
+              <TextField label="Program Year" type="number" size="small" fullWidth
+                slotProps={{ htmlInput: { min: 2020, max: 2100 } }}
+                {...register('program_year', { required: 'Required' })}
+                error={!!errors.program_year} helperText={errors.program_year?.message ?? 'Cohort year (e.g. 2026)'} />
+            </Box>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 3 }}>
+              <TextField label="Participation Status" size="small" select fullWidth
+                defaultValue={participant?.current_status ?? 'active'} {...register('current_status')}>
+                <MenuItem value="active">Active</MenuItem>
+                <MenuItem value="completed">Completed</MenuItem>
+                <MenuItem value="paused">Paused</MenuItem>
+                <MenuItem value="withdrawn">Withdrawn</MenuItem>
+              </TextField>
             </Box>
 
             {/* Goal Setting */}
